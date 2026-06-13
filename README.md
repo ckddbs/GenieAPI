@@ -51,6 +51,35 @@ if album:
         print(f" - {track.title}")
 ```
 
+## 노래 검색 스크립트 실행
+
+저장소를 받은 뒤 가상환경을 만들고 패키지를 설치합니다:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install requests beautifulsoup4
+```
+
+노래 검색 스크립트를 실행합니다:
+
+```bash
+.venv/bin/python search_song.py "Ditto" --limit 5
+```
+
+검색 결과에는 제목, URL, 가사 미리보기가 표시됩니다. 결과가 표시된 뒤 번호를 입력하면 해당 곡의 전체 가사를 볼 수 있고, Enter만 누르면 종료됩니다.
+
+가사 미리보기 줄 수는 `--lyrics-lines`로 바꿀 수 있습니다:
+
+```bash
+.venv/bin/python search_song.py "Ditto" --limit 3 --lyrics-lines 2
+```
+
+JSON 출력이 필요하면 `--json`을 사용합니다:
+
+```bash
+.venv/bin/python search_song.py "Ditto" --limit 3 --json
+```
+
 ## 프로젝트 구조
 
 -   `genieapi/`: 메인 패키지 디렉토리
