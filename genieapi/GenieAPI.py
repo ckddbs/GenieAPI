@@ -2,6 +2,7 @@ import requests
 from bs4 import BeautifulSoup
 from typing import List, Optional, Tuple, Dict
 import json
+import re
 from .models import Song, Lyric, ChartEntry, Playlist, Album
 from .Error import GenieScraperError
 from . import parsers
@@ -82,18 +83,70 @@ class GenieAPI:
         try:
             response = self.session.get(url, params={"path": "a", "songid": song_id})
             response.raise_for_status()
-            
-            # JSONP response handling: extract json from parentheses
-            content = response.text
-            if "(" in content and ")" in content:
-                json_str = content[content.index("(") + 1 : content.rindex(")")]
-                data = json.loads(json_str)
-                return Lyric(song_id=song_id, raw_lyrics=data)
+
+            content = response.text.strip()
+            if not content:
+                return self._get_plain_lyrics(song_id)
+
+            if content.startswith("{"):
+                json_str = content
+            elif "(" in content and ")" in content:
+                # JSONP response handling: extract JSON from callback(...)
+                json_str = content[content.index("(") + 1 : content.rindex(")")].strip()
             else:
-                 raise GenieScraperError("가사 데이터 형식이 올바르지 않습니다.")
-                 
+                return self._get_plain_lyrics(song_id)
+
+            data = json.loads(json_str)
+            if not isinstance(data, dict):
+                return self._get_plain_lyrics(song_id)
+            if not data:
+                return self._get_plain_lyrics(song_id)
+
+            return Lyric(song_id=song_id, raw_lyrics=data)
+        except json.JSONDecodeError as e:
+            raise GenieScraperError(f"가사 데이터 파싱 실패: {e}")
+        except GenieScraperError:
+            raise
         except Exception as e:
             raise GenieScraperError(f"가사 조회 실패: {e}")
+
+    def _get_plain_lyrics(self, song_id: str) -> Lyric:
+        """타임스탬프 가사가 없을 때 상세 페이지의 일반 가사를 조회합니다."""
+        soup = self._get_soup(f"{self.BASE_URL}/detail/songInfo", params={"xgnm": song_id})
+        lyrics_elem = soup.select_one("#pLyrics")
+        if not lyrics_elem:
+            return Lyric(song_id=song_id, raw_lyrics={})
+
+        lines = [
+            line.strip()
+            for line in lyrics_elem.get_text("\n").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        ]
+        while lines and not lines[0]:
+            lines.pop(0)
+        while lines and not lines[-1]:
+            lines.pop()
+
+        if lines and re.search(r"\s-\s\d{2}:\d{2}$", lines[0]):
+            lines = lines[1:]
+        if any("가사 정보가 없습니다" in line for line in lines):
+            return Lyric(song_id=song_id, raw_lyrics={})
+
+        cleaned_lines = []
+        previous_blank = True
+        for line in lines:
+            if not line:
+                if not previous_blank:
+                    cleaned_lines.append("")
+                previous_blank = True
+                continue
+
+            cleaned_lines.append(line)
+            previous_blank = False
+
+        while cleaned_lines and not cleaned_lines[-1]:
+            cleaned_lines.pop()
+
+        return Lyric(song_id=song_id, raw_lyrics={}, plain_lyrics=cleaned_lines)
 
     def get_song_detail(self, song_id: str) -> Optional[Song]:
         """

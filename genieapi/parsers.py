@@ -46,9 +46,13 @@ def parse_song_row(row: BeautifulSoup) -> Optional[Song]:
                         album_id = match.group(1)
 
         cover_img = row.select_one("a.cover img")
-        thumbnail = f"https:{cover_img['src']}" if cover_img else ""
+        thumbnail = cover_img["src"].strip() if cover_img else ""
+        if thumbnail.startswith("//"):
+            thumbnail = f"https:{thumbnail}"
+        elif thumbnail and not thumbnail.startswith("http"):
+            thumbnail = f"https://{thumbnail.lstrip('/')}"
         if thumbnail:
-            thumbnail = thumbnail.replace("//", "https://").split("/dims/")[0]
+            thumbnail = thumbnail.split("/dims/")[0]
 
         return Song(
             id=song_id,
@@ -134,9 +138,12 @@ def parse_song_detail(soup: BeautifulSoup, song_id: str) -> Optional[Song]:
     if not img_tag:
             img_tag = soup.select_one("div.photo-zone img") # Fallback
     
-    thumbnail = f"https:{img_tag['src']}" if img_tag else ""
+    thumbnail = img_tag["src"].strip() if img_tag else ""
     if thumbnail:
-        thumbnail = thumbnail.replace("https:https:", "https:") # 가끔 발생하는 중복 프로토콜 방지
+        if thumbnail.startswith("//"):
+            thumbnail = f"https:{thumbnail}"
+        elif not thumbnail.startswith("http"):
+            thumbnail = f"https://{thumbnail.lstrip('/')}"
 
     return Song(
         id=song_id,
@@ -211,9 +218,13 @@ def parse_album_detail(soup: BeautifulSoup, album_id: str) -> Optional[Album]:
     if not img_tag: 
             img_tag = soup.select_one("div.photo-zone a img")
     
-    image_url = f"https:{img_tag['src']}" if img_tag else ""
+    image_url = img_tag["src"].strip() if img_tag else ""
     if image_url:
-        image_url = image_url.replace("https:https:", "https:").split("/dims/")[0]
+        if image_url.startswith("//"):
+            image_url = f"https:{image_url}"
+        elif not image_url.startswith("http"):
+            image_url = f"https://{image_url.lstrip('/')}"
+        image_url = image_url.split("/dims/")[0]
 
     # 4. Description
     description = ""

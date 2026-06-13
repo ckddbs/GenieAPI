@@ -28,14 +28,19 @@ class Lyric:
     """가사 정보를 담는 데이터 클래스"""
     song_id: str
     raw_lyrics: Dict[str, str]
+    plain_lyrics: List[str] = field(default_factory=list)
 
     def to_lrc(self, output_path: Optional[str] = None) -> str:
         """LRC 형식의 문자열로 변환하거나 파일로 저장합니다."""
-        lrc_lines = [
-            f"[{int(time_ms) // 60000:02}:{(int(time_ms) % 60000) // 1000:02}.{(int(time_ms) % 1000) // 10:02}] {lyric}"
-            for time_ms, lyric in sorted(self.raw_lyrics.items(), key=lambda x: int(x[0]))
-        ]
-        content = "\n".join(lrc_lines)
+        if self.raw_lyrics:
+            lines = [
+                f"[{int(time_ms) // 60000:02}:{(int(time_ms) % 60000) // 1000:02}.{(int(time_ms) % 1000) // 10:02}] {lyric}"
+                for time_ms, lyric in sorted(self.raw_lyrics.items(), key=lambda x: int(x[0]))
+            ]
+        else:
+            lines = self.plain_lyrics
+
+        content = "\n".join(lines)
 
         if output_path:
             os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
